@@ -667,7 +667,10 @@ const APP = (function () {
       const inp = lab.querySelector('input');
       bloco.appendChild(lab);
 
-      const perguntas = CONFIG.perguntasDoItem(item);
+      // Inspeção já salva mantém as perguntas da época em que foi feita
+      // (a lista do config pode ter crescido depois); inspeção nova usa a lista atual.
+      const salvas = (respostas[item] || []).map(r => r.pergunta).filter(Boolean);
+      const perguntas = salvas.length ? salvas : CONFIG.perguntasDoItem(item);
       let sub = null;
       if (perguntas.length) {
         lab.querySelector('span').insertAdjacentHTML('afterend',
@@ -681,8 +684,13 @@ const APP = (function () {
         perguntas.forEach((perg, k) => {
           const nome = 'ck-' + i + '-' + k;
           const resp = anteriores[perg] || '';
+          // Resposta que abre NC: NÃO na regra geral; SIM nas perguntas
+          // escritas na forma negativa (CONFIG.perguntasInvertidas).
+          const respNC = CONFIG.respostaNC(perg);
+          const invertida = respNC === 'SIM';
+          const estadoResp = v => !v ? '' : (v === 'NA' ? ' resp-na' : (v === respNC ? ' resp-nao' : ' resp-sim'));
           const div = document.createElement('div');
-          div.className = 'pergunta' + (resp === 'NÃO' ? ' resp-nao' : resp === 'SIM' ? ' resp-sim' : resp === 'NA' ? ' resp-na' : '');
+          div.className = 'pergunta' + (invertida ? ' invertida' : '') + estadoResp(resp);
           div.dataset.pergunta = perg;
           div.dataset.item = item;
           const opcao = (cls, valor, rotulo, titulo) =>
@@ -690,13 +698,14 @@ const APP = (function () {
             (resp === valor ? ' checked' : '') + '><span>' + rotulo + '</span></label>';
           div.innerHTML =
             '<p><b>' + (k + 1) + '.</b> ' + escapar(perg) + '</p>' +
+            (invertida ? '<p class="aviso-invertida">Atenção: nesta pergunta, <b>SIM</b> indica não conformidade.</p>' : '') +
             '<div class="sim-nao">' +
-              opcao('bt-sim', 'SIM', 'SIM', 'Conforme') +
-              opcao('bt-nao', 'NÃO', 'NÃO', 'Não conforme') +
+              opcao('bt-sim', 'SIM', 'SIM', invertida ? 'Não conforme' : 'Conforme') +
+              opcao('bt-nao', 'NÃO', 'NÃO', invertida ? 'Conforme' : 'Não conforme') +
               opcao('bt-na', 'NA', 'NA', 'Não se aplica') +
             '</div>' +
-            // Evidência da não conformidade: aparece ao responder NÃO
-            '<div class="evid-nc"' + (resp === 'NÃO' ? '' : ' hidden') + '>' +
+            // Evidência da não conformidade: aparece ao responder a opção que abre NC
+            '<div class="evid-nc"' + (resp && resp === respNC ? '' : ' hidden') + '>' +
               '<div class="evid-cab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>' +
                 '<b>Evidência da não conformidade</b><small class="evid-qtd"></small></div>' +
               '<input type="text" class="evid-obs" maxlength="300" placeholder="Descreva o que foi encontrado (opcional)" value="' + escapar(obsAnteriores[perg] || '') + '">' +
@@ -707,16 +716,17 @@ const APP = (function () {
               '</div>' +
             '</div>';
           div.querySelectorAll('.sim-nao input').forEach(rd => rd.addEventListener('change', async () => {
-            const eraNao = div.classList.contains('resp-nao');
-            div.classList.toggle('resp-sim', rd.value === 'SIM');
-            div.classList.toggle('resp-nao', rd.value === 'NÃO');
+            const eraNC = div.classList.contains('resp-nao');
+            const ehNC = rd.value === respNC;
+            div.classList.toggle('resp-sim', rd.value !== 'NA' && !ehNC);   // conforme
+            div.classList.toggle('resp-nao', ehNC);                         // não conforme
             div.classList.toggle('resp-na', rd.value === 'NA');
             div.classList.remove('sem-resposta');
-            div.querySelector('.evid-nc').hidden = rd.value !== 'NÃO';
-            if (eraNao && rd.value !== 'NÃO') await liberarFotosNC(item, perg);
+            div.querySelector('.evid-nc').hidden = !ehNC;
+            if (eraNC && !ehNC) await liberarFotosNC(item, perg);
             atualizarContadorChecklist(item);
             sincronizarNCComChecklist();
-            if (rd.value === 'NÃO') div.querySelector('.evid-nc').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            if (ehNC) div.querySelector('.evid-nc').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           }));
           div.querySelectorAll('[data-evid]').forEach(bt => bt.addEventListener('click', () => {
             estado.ncAlvo = { item: item, pergunta: perg };
@@ -778,8 +788,9 @@ const APP = (function () {
       saida[item] = Array.from(sub.querySelectorAll('.pergunta')).map(p => {
         const r = p.querySelector('.sim-nao input:checked');
         const q = { pergunta: p.dataset.pergunta, resposta: r ? r.value : '' };
+        if (CONFIG.respostaNC(q.pergunta) === 'SIM') q.ncSe = 'SIM';   // pergunta invertida: registro autoexplicativo
         const obs = p.querySelector('.evid-obs').value.trim();
-        if (q.resposta === 'NÃO' && obs) q.obs = obs;
+        if (CONFIG.ehNC(q) && obs) q.obs = obs;
         return q;
       });
     });
@@ -794,8 +805,8 @@ const APP = (function () {
     if (sub.hidden) { tag.textContent = ''; tag.className = 'cont-check'; return; }
     const total = Array.from(sub.querySelectorAll('.pergunta')).length;
     const resp = Array.from(sub.querySelectorAll('.sim-nao input:checked'));
-    const nao = resp.filter(r => r.value === 'NÃO').length;
-    tag.textContent = resp.length + '/' + total + ' respondidas' + (nao ? ' · ' + nao + ' NÃO' : '');
+    const nao = resp.filter(r => r.value === CONFIG.respostaNC(r.closest('.pergunta').dataset.pergunta)).length;
+    tag.textContent = resp.length + '/' + total + ' respondidas' + (nao ? ' · ' + nao + ' NC' : '');
     tag.className = 'cont-check' + (nao ? ' tem-nao' : (resp.length === total ? ' completo' : ''));
   }
 
@@ -804,7 +815,7 @@ const APP = (function () {
     const r = respostasChecklist();
     const linhas = [];
     Object.keys(r).forEach(item => r[item].forEach(q => {
-      if (q.resposta === 'NÃO') linhas.push('• ' + item + ' — ' + q.pergunta + ' NÃO' + (q.obs ? ' (' + q.obs + ')' : ''));
+      if (CONFIG.ehNC(q)) linhas.push('• ' + item + ' — ' + q.pergunta + ' ' + q.resposta + (q.obs ? ' (' + q.obs + ')' : ''));
     }));
     return linhas.join('\n');
   }
@@ -939,7 +950,7 @@ const APP = (function () {
       Array.from(sub.querySelectorAll('.pergunta')).forEach(p => {
         const r = p.querySelector('.sim-nao input:checked');
         if (!r) { semResposta++; p.classList.add('sem-resposta'); }
-        else if (r.value === 'NÃO') temNao = true;
+        else if (r.value === CONFIG.respostaNC(p.dataset.pergunta)) temNao = true;
       });
     });
     if (semResposta) {
@@ -1404,13 +1415,13 @@ const APP = (function () {
     Object.keys(ck).forEach(item => {
       const lista = ck[item] || [];
       if (!lista.length) return;
-      const nao = lista.filter(q => q.resposta === 'NÃO').length;
+      const nao = lista.filter(q => CONFIG.ehNC(q)).length;
       const na = lista.filter(q => q.resposta === 'NA').length;
       html += '<h2 style="margin-top:18px">Checklist — ' + escapar(item) +
-              ' <small class="apoio">(' + (lista.length - nao - na) + ' SIM · ' + nao + ' NÃO' + (na ? ' · ' + na + ' NA' : '') + ')</small></h2>';
+              ' <small class="apoio">(' + (lista.length - nao - na) + ' conforme(s) · ' + nao + ' NC' + (na ? ' · ' + na + ' NA' : '') + ')</small></h2>';
       html += '<table class="tabela-detalhe tabela-checklist"><tbody>';
       lista.forEach((q, k) => {
-        const cls = q.resposta === 'NÃO' ? 'resp-nao' : (q.resposta === 'SIM' ? 'resp-sim' : (q.resposta === 'NA' ? 'resp-na' : ''));
+        const cls = !q.resposta ? '' : (q.resposta === 'NA' ? 'resp-na' : (CONFIG.ehNC(q) ? 'resp-nao' : 'resp-sim'));
         html += '<tr><th>' + (k + 1) + '. ' + escapar(q.pergunta) + '</th>' +
                 '<td class="' + cls + '">' + escapar(q.resposta || '—') + '</td></tr>';
       });
@@ -1419,7 +1430,7 @@ const APP = (function () {
 
     // Não conformidades consolidadas, cada uma com as suas fotos
     const ncs = [];
-    Object.keys(ck).forEach(item => (ck[item] || []).forEach(q => { if (q.resposta === 'NÃO') ncs.push({ item: item, q: q }); }));
+    Object.keys(ck).forEach(item => (ck[item] || []).forEach(q => { if (CONFIG.ehNC(q)) ncs.push({ item: item, q: q }); }));
     const trats = (ncs.length && window.TRAT && !r.excluido) ? await TRAT.daInspecao(id).catch(() => ({})) : {};
     const hojeNc = hojeISO();
     if (ncs.length) {
@@ -1443,7 +1454,7 @@ const APP = (function () {
           '</div>';
         html += '<div class="nc-card"><div class="nc-card-cab"><span class="nc-num">NC ' + (k + 1) + '</span>' +
           '<span class="nc-item">' + escapar(n.item) + '</span></div>' +
-          '<p class="nc-perg">' + escapar(n.q.pergunta) + ' <b>NÃO</b></p>' +
+          '<p class="nc-perg">' + escapar(n.q.pergunta) + ' <b>' + escapar(n.q.resposta) + '</b></p>' +
           (n.q.obs ? '<p class="nc-obs">' + escapar(n.q.obs) + '</p>' : '') +
           (fs.length ? '<div class="galeria">' + fs.map(f => '<figure><img src="' + srcFoto(f) + '" alt="Evidência"></figure>').join('') + '</div>'
                      : '<p class="apoio pequena">Sem foto vinculada.</p>') + blocoTrat + '</div>';
@@ -1499,6 +1510,102 @@ const APP = (function () {
     } finally {
       carregando(false);
     }
+  }
+
+  /* -----------------------------------------------------------------
+   * IMAGEM PARA O WHATSAPP (página única, mesmo padrão do app RF)
+   * ----------------------------------------------------------------- */
+  async function gerarImagem(id) {
+    if (!window.IMAGEM) { aviso('Recurso de imagem indisponível nesta versão.', 'erro'); return; }
+    carregando(true, 'Montando a imagem em alta resolução…');
+    try {
+      const reg = await DB.obterInspecao(id);
+      if (!reg) throw new Error('Inspeção não encontrada.');
+      await garantirFotos(reg);
+      const r = await IMAGEM.gerar(id);
+      carregando(false);
+      await mostrarImagem(r.blob, r.nome, r.largura, r.altura, r.link);
+    } catch (e) {
+      aviso('Falha ao gerar a imagem: ' + (e.message || e), 'erro', 0);
+    } finally {
+      carregando(false);
+    }
+  }
+
+  /**
+   * Janela da imagem: prévia + Enviar no WhatsApp (folha de compartilhar do
+   * aparelho) + Enviar como documento + Salvar na galeria + Copiar (WhatsApp Web).
+   * O toque no botão é que dispara o compartilhamento (exigência do celular).
+   */
+  function mostrarImagem(blob, nome, largura, altura, link) {
+    const arquivo = new File([blob], nome, { type: 'image/jpeg', lastModified: Date.now() });
+    const compartilha = podeCompartilhar(arquivo);
+    const url = URL.createObjectURL(blob);
+    const bt = { whats: $('#img-whats'), doc: $('#img-doc'), salvar: $('#img-salvar'), copiar: $('#img-copiar'), fechar: $('#img-fechar') };
+    $('#img-previa').src = url;
+    $('#img-nome').textContent = nome + '  ·  ' + (largura ? largura + '×' + altura + ' px  ·  ' : '') + tamanhoLegivel(blob.size);
+    bt.whats.hidden = !compartilha;
+    $('#img-hd').hidden = !compartilha;
+    const nomePdf = nome.replace(/\.jpe?g$/i, '') + '.pdf';
+    let pdfArquivo = null;
+    const obterPdf = async () => {
+      if (!pdfArquivo) pdfArquivo = new File([await IMAGEM.paraPdf(blob, largura, altura, link)], nomePdf, { type: 'application/pdf', lastModified: Date.now() });
+      return pdfArquivo;
+    };
+    // O PDF é preparado já ao abrir: o toque no botão precisa compartilhar na hora (iPhone)
+    if (window.jspdf && largura) obterPdf().catch(() => {});
+    bt.doc.hidden = !(window.jspdf && largura);
+    bt.copiar.hidden = EH_MOVEL || !(navigator.clipboard && window.ClipboardItem);
+    bt.salvar.textContent = EH_MOVEL ? 'Salvar na galeria' : 'Baixar imagem';
+    $('#img-dica').textContent = compartilha
+      ? (EH_IOS ? 'Enviar no WhatsApp: escolha o WhatsApp e o grupo. Salvar na galeria: toque em "Salvar Imagem".'
+                : 'Enviar no WhatsApp: escolha o WhatsApp e o grupo na lista de compartilhamento.')
+      : (EH_MOVEL ? 'A imagem vai para a pasta de downloads e aparece na galeria.'
+                  : 'Baixe ou copie e cole no WhatsApp Web (marque HD antes de enviar), ou envie como documento para manter a qualidade original.');
+    return new Promise((resolve) => {
+      const caixa = $('#modal-imagem');
+      const fim = (modo) => {
+        caixa.hidden = true;
+        Object.keys(bt).forEach(k => { bt[k].onclick = null; });
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        resolve(modo);
+      };
+      const compartilhar = async () => {
+        try { await navigator.share({ files: [arquivo], title: nome }); return true; }
+        catch (e) { if (e && e.name === 'AbortError') return false; downloadDireto(blob, nome); return true; }
+      };
+      bt.whats.onclick = async () => { if (await compartilhar()) { aviso('Imagem enviada pelo compartilhamento.', 'sucesso', 4); fim('compartilhado'); } };
+      bt.doc.onclick = async () => {
+        try {
+          const pdf = pdfArquivo || await obterPdf();
+          if (podeCompartilhar(pdf)) {
+            try { await navigator.share({ files: [pdf], title: nomePdf }); }
+            catch (e) { if (e && e.name === 'AbortError') return; downloadDireto(pdf, nomePdf); }
+            aviso('Documento enviado: chega no WhatsApp com a qualidade original.', 'sucesso', 5);
+          } else {
+            downloadDireto(pdf, nomePdf);
+            aviso('Documento baixado: ' + nomePdf + '. Anexe no WhatsApp como documento.', 'sucesso', 6);
+          }
+          fim('documento');
+        } catch (e) { aviso('Não foi possível montar o documento: ' + (e.message || e), 'erro', 6); }
+      };
+      bt.salvar.onclick = async () => {
+        // iPhone: a folha de compartilhar tem "Salvar Imagem" (vai para Fotos)
+        if (EH_IOS && compartilha) { if (await compartilhar()) fim('salvo'); return; }
+        downloadDireto(blob, nome);
+        aviso(EH_MOVEL ? 'Imagem salva (pasta Downloads / galeria).' : 'Imagem baixada: ' + nome, 'sucesso', 5);
+        fim('salvo');
+      };
+      bt.copiar.onclick = async () => {
+        try {
+          const png = await IMAGEM.paraPng(blob);
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+          aviso('Imagem copiada. Cole (Ctrl+V) na conversa do WhatsApp Web.', 'sucesso', 6);
+        } catch (e) { aviso('Não foi possível copiar: use "Baixar imagem".', 'alerta', 6); }
+      };
+      bt.fechar.onclick = () => fim('fechado');
+      caixa.hidden = false;
+    });
   }
 
   /** Inspeção recebida da base: baixa as fotos que ainda não estão no aparelho. */
@@ -2117,6 +2224,7 @@ const APP = (function () {
     $('#btn-editar-detalhe').addEventListener('click', () => editarInspecao(estado.detalheId));
     $('#btn-excluir-detalhe').addEventListener('click', () => excluirRegistro(estado.detalheId));
     $('#btn-pdf-detalhe').addEventListener('click', () => gerarPdfIndividual(estado.detalheId));
+    $('#btn-img-detalhe').addEventListener('click', () => gerarImagem(estado.detalheId));
 
     // Exportação
     $('#exp-periodo').addEventListener('change', atualizarTelaSync);

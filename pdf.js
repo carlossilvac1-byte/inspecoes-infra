@@ -269,7 +269,10 @@ const PDFGEN = (function () {
     cor(doc, CONFIG.cores.borda, 'traco');
     doc.setLineWidth(0.2);
     doc.rect(M, y, larguraPerg, alt, 'D');
-    const ehNao = resposta === 'NÃO', ehSim = resposta === 'SIM', ehNa = resposta === 'NA';
+    // ehNao = não conforme / ehSim = conforme (pergunta invertida: SIM é a NC)
+    const ehNa = resposta === 'NA';
+    const ehNao = !!resposta && !ehNa && resposta === CONFIG.respostaNC(pergunta);
+    const ehSim = !!resposta && !ehNa && !ehNao;
     if (ehNao) doc.setFillColor(253, 236, 236);
     else if (ehSim) doc.setFillColor(234, 244, 235);
     else if (ehNa) doc.setFillColor(238, 242, 245);
@@ -293,10 +296,10 @@ const PDFGEN = (function () {
     Object.keys(ck).forEach(item => {
       const lista = ck[item] || [];
       if (!lista.length) return;
-      const nao = lista.filter(q => q.resposta === 'NÃO').length;
+      const nao = lista.filter(q => CONFIG.ehNC(q)).length;
       const na = lista.filter(q => q.resposta === 'NA').length;
       y = secaoBloco(doc, y + 2, 'Checklist — ' + item + '  (' + (lista.length - nao - na) +
-                     ' SIM · ' + nao + ' NÃO' + (na ? ' · ' + na + ' NA' : '') + ')', 16);
+                     ' conforme(s) · ' + nao + ' NC' + (na ? ' · ' + na + ' NA' : '') + ')', 16);
       lista.forEach((q, k) => { y = linhaChecklist(doc, y, k + 1, q.pergunta, q.resposta); });
     });
     return y;
@@ -310,7 +313,7 @@ const PDFGEN = (function () {
   async function blocoNaoConformidades(doc, y, reg, fotos) {
     const ck = reg.checklist || {};
     const ncs = [];
-    Object.keys(ck).forEach(item => (ck[item] || []).forEach(q => { if (q.resposta === 'NÃO') ncs.push({ item: item, q: q }); }));
+    Object.keys(ck).forEach(item => (ck[item] || []).forEach(q => { if (CONFIG.ehNC(q)) ncs.push({ item: item, q: q }); }));
     if (!ncs.length) return y;
     const trats = (window.TRAT && !reg.excluido) ? await TRAT.daInspecao(reg.id).catch(() => ({})) : {};
     const colLarg = (LARG - 8 - 6) / 2, imgAlt = 48;
@@ -342,7 +345,7 @@ const PDFGEN = (function () {
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(20, 24, 31);
       doc.text(linhasPerg, M + 4.5, y + 10.6);
       doc.setFont('helvetica', 'bold'); cor(doc, CONFIG.cores.naoConforme, 'texto');
-      doc.text('NÃO', M + LARG - 4, y + 10.6, { align: 'right' });
+      doc.text(n.q.resposta || 'NÃO', M + LARG - 4, y + 10.6, { align: 'right' });
       let yy = y + 10.6 + linhasPerg.length * 4.3;
       if (linhasObs.length) {
         doc.setFont('helvetica', 'italic'); doc.setFontSize(8.6); doc.setTextColor(60, 70, 80);

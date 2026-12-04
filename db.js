@@ -950,13 +950,13 @@ const DB = (function () {
       colunasCk.forEach(c => {
         const achou = (ck[c.item] || []).filter(q => q.pergunta === c.pergunta)[0];
         const resp = achou ? achou.resposta : '';
-        if (resp === 'NÃO') qtdNao++;
+        if (achou && CONFIG.ehNC(achou)) qtdNao++;
         cols.push(resp);
       });
       // Respostas a perguntas que depois saíram do config.js também contam
       Object.keys(ck).forEach(item => (ck[item] || []).forEach(q => {
         const listada = colunasCk.some(c => c.item === item && c.pergunta === q.pergunta);
-        if (!listada && q.resposta === 'NÃO') qtdNao++;
+        if (!listada && CONFIG.ehNC(q)) qtdNao++;
       }));
       cols.push(qtdNao);
       linhas.push(cols.map(csvCampo).join(';'));

@@ -485,6 +485,9 @@
   <section class="tela" id="tela-detalhe" hidden>
     <div class="cartao">
       <button type="button" class="btn btn-texto" id="btn-voltar-detalhe">‹ Voltar ao histórico</button>
+      <button type="button" class="btn btn-bloco btn-whats" id="btn-img-detalhe">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11 11 0 0 0 3.6 17.2L2 22l4.9-1.5A11 11 0 1 0 20.5 3.5z"/><path d="M8.6 7.6c.3-.6.6-.6.9-.6h.6c.2 0 .5 0 .7.5l.9 2.2c.1.2.1.5-.1.7l-.6.7c-.2.2-.2.4 0 .7.6 1 1.6 2 2.7 2.6.3.2.5.1.7 0l.7-.8c.2-.2.4-.3.7-.2l2.1 1c.3.1.4.3.4.6 0 .9-.6 1.8-1.5 2-1 .3-2.6.1-4.6-1.2a12 12 0 0 1-3.6-4.2c-.8-1.6-.5-2.8-.1-3.7z"/></svg>
+        Enviar como imagem (WhatsApp)</button>
       <div id="detalhe-conteudo"></div>
     </div>
     <div class="barra-acoes">
@@ -712,7 +715,7 @@
           </div>
           <div class="bi-grade bi-grade-2">
             <div class="bi-painel">
-              <div class="bi-painel-cab"><h3>Checklist — perguntas com NÃO</h3><small class="bi-sub" id="pa-ck-sub"></small></div>
+              <div class="bi-painel-cab"><h3>Checklist — perguntas com mais não conformidades</h3><small class="bi-sub" id="pa-ck-sub"></small></div>
               <div id="pa-graf-checklist"></div>
             </div>
             <div class="bi-painel" id="cartao-graf-responsavel" hidden>
@@ -1022,6 +1025,24 @@
   </div>
 </div>
 
+<!-- Imagem da inspeção (página única) para WhatsApp / galeria -->
+<div class="modal" id="modal-imagem" hidden role="dialog" aria-modal="true" aria-labelledby="img-titulo">
+  <div class="modal-caixa caixa-imagem">
+    <h3 id="img-titulo">Imagem da inspeção</h3>
+    <p class="apoio pequena" id="img-nome"></p>
+    <div class="img-previa"><img id="img-previa" alt="Prévia da imagem da inspeção"></div>
+    <div class="arq-botoes">
+      <button type="button" class="btn btn-bloco btn-whats" id="img-whats">Enviar no WhatsApp (imagem)</button>
+      <button type="button" class="btn btn-secundario btn-bloco" id="img-doc">Enviar como documento (qualidade original)</button>
+      <button type="button" class="btn btn-secundario btn-bloco" id="img-salvar">Salvar na galeria</button>
+      <button type="button" class="btn btn-secundario btn-bloco" id="img-copiar" hidden>Copiar imagem (colar no WhatsApp Web)</button>
+      <button type="button" class="btn btn-neutro btn-bloco" id="img-fechar">Fechar</button>
+    </div>
+    <p class="dica-hd" id="img-hd" hidden><strong>Para não perder qualidade:</strong> no WhatsApp, antes de enviar, toque em <strong>HD</strong> no topo da tela da foto. Ou use "Enviar como documento": chega exatamente igual.</p>
+    <p class="apoio pequena" id="img-dica"></p>
+  </div>
+</div>
+
 <div class="modal" id="modal" hidden>
   <div class="modal-caixa">
     <h3 id="modal-titulo">Confirmar</h3>
@@ -1049,6 +1070,7 @@
 <script src="sync.js"></script>
 <script src="cronograma.js"></script>
 <script src="tratativas.js"></script>
+<script src="imagem.js"></script>
 <script src="leaflet.js"></script>
 <script src="mapa.js"></script>
 <script src="pdf.js"></script>

@@ -207,7 +207,7 @@ const PAINEL = (function () {
       Object.keys(ck).forEach(item => (ck[item] || []).forEach(q => {
         if (!q.resposta || q.resposta === 'NA') return;     // NA = não se aplica: fora da conta
         respTotal++;
-        if (q.resposta === 'SIM') respSim++;
+        if (!CONFIG.ehNC(q)) respSim++;     // conforme (inclui SIM; NÃO nas perguntas invertidas)
         else {
           const k = item + '|' + q.pergunta;
           mapaCk[k] = mapaCk[k] || { item: item, pergunta: q.pergunta, valor: 0 };
@@ -510,9 +510,9 @@ const PAINEL = (function () {
     const totalItens = d.itens.reduce((t, x) => t + x.valor, 0);
     $('#pa-graf-itens').innerHTML = barrasSimples(d.itens, COR_OK, { pctDe: totalItens });
     $('#pa-graf-checklist').innerHTML = barrasSimples((d.checklistNao || []).slice(0, 5), COR_NC, {
-      longo: true, sufixo: ' resposta(s) NÃO',
-      vazio: d.checklistRespostas ? 'Nenhuma resposta NÃO no período.' : 'Nenhum checklist respondido no período.' });
-    $('#pa-ck-sub').textContent = d.pctChecklistSim === null ? '' : d.pctChecklistSim + '% das respostas conformes (SIM)';
+      longo: true, sufixo: ' NC',
+      vazio: d.checklistRespostas ? 'Nenhuma não conformidade no checklist do período.' : 'Nenhum checklist respondido no período.' });
+    $('#pa-ck-sub').textContent = d.pctChecklistSim === null ? '' : d.pctChecklistSim + '% das respostas conformes';
     if (window.MAPA) {
       const info = MAPA.painel(document.getElementById('bi-mapa-area'), d.inspecoesPeriodo || []);
       $('#bi-mapa-info').textContent = info.total + ' local(is) no período' +

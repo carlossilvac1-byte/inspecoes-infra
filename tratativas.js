@@ -87,7 +87,7 @@ const TRAT = (function () {
       const ck = r.checklist || {};
       let k = 0;
       Object.keys(ck).forEach(item => (ck[item] || []).forEach(q => {
-        if (q.resposta !== 'NÃO') return;
+        if (!CONFIG.ehNC(q)) return;
         k++;
         const id = idNC(r.id, item, q.pergunta);
         const t = mapa.get(id) || null;
@@ -95,7 +95,7 @@ const TRAT = (function () {
           id: id, numero: k, inspecaoId: r.id, lote: r.lote,
           canteiro: DB.nomeCanteiro(r), empresa: DB.nomeEmpresa(r),
           dataInspecao: r.dataInspecao, inspetor: r.responsavel || '',
-          item: item, pergunta: q.pergunta, obs: q.obs || '',
+          item: item, pergunta: q.pergunta, obs: q.obs || '', resposta: q.resposta,
           trat: t, situacao: t ? t.situacao : 'aberta'
         });
       }));
@@ -452,7 +452,8 @@ const TRAT = (function () {
       '<div class="nc-t-topo"><span class="nc-t-cod">NC ' + nc.numero + ' · ' + esc(nc.lote) + '</span>' +
       '<span class="nc-t-sit s-' + nc.situacao + '">' + SIT[nc.situacao] + '</span></div>' +
       '<div class="nc-t-local">' + esc(nc.canteiro) + (nc.empresa ? ' · ' + esc(nc.empresa) : '') + '</div>' +
-      '<p class="nc-t-perg"><span class="nc-t-item">' + esc(nc.item) + '</span> ' + esc(nc.pergunta) + '</p>' +
+      '<p class="nc-t-perg"><span class="nc-t-item">' + esc(nc.item) + '</span> ' + esc(nc.pergunta) +
+      ' <b class="txt-nao">' + esc(nc.resposta || 'NÃO') + '</b></p>' +
       (nc.obs ? '<p class="nc-t-obs">' + esc(nc.obs) + '</p>' : '') +
       (t.acao ? '<p class="nc-t-acao"><b>Ação:</b> ' + esc(t.acao) + (t.responsavelAcao ? ' <span>— ' + esc(t.responsavelAcao) + '</span>' : '') + '</p>' : '') +
       '<div class="nc-t-rodape"><span class="nc-t-meta">Apontada em ' + br(nc.dataInspecao) + ' por ' + esc(nc.inspetor) +
@@ -540,7 +541,7 @@ const TRAT = (function () {
       '<button type="button" class="nc-j-fechar" data-nc-acao="fechar" aria-label="Fechar">✕</button></div>' +
 
       '<div class="nc-j-origem">' +
-      '<p class="nc-t-perg">' + esc(nc.pergunta) + ' <b class="txt-nao">NÃO</b></p>' +
+      '<p class="nc-t-perg">' + esc(nc.pergunta) + ' <b class="txt-nao">' + esc(nc.resposta || 'NÃO') + '</b></p>' +
       (nc.obs ? '<p class="nc-t-obs">' + esc(nc.obs) + '</p>' : '') +
       '<p class="apoio pequena">Apontada em ' + br(nc.dataInspecao) + ' por ' + esc(nc.inspetor) + ' · ' +
       '<a href="#" data-nc-acao="inspecao">ver inspeção</a></p>' +

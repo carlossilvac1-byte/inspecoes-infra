@@ -1588,3 +1588,26 @@ input:disabled, select:disabled { background: #F4F7F9; color: #94A3B0; border-co
 .bi-kpi.k-concl .bi-kpi-val, .bi-kpi.k-concl.k-alerta .bi-kpi-val, .bi-kpi.k-concl.k-atencao .bi-kpi-val { color: #13795B; }
 .bi-venc { color: var(--bi-nc, #D64545); font-weight: 700; }
 .bi-rosca-leg li i.anel.anel-ok { border-color: #13795B; }
+
+/* =====================================================================
+   v4.7.0 — Perguntas invertidas (escritas na forma negativa):
+   nelas o SIM é a não conformidade; as cores dos botões se invertem.
+   ===================================================================== */
+.sub-checklist .pergunta p.aviso-invertida { flex-basis: 100%; margin: 2px 0 6px; font-size: 12.5px; line-height: 1.3;
+  color: #8A5A00; background: #FFF4DE; border: 1px solid #F2D9A6; border-radius: 8px; padding: 5px 9px; }
+.sub-checklist .pergunta p.aviso-invertida b { color: #B3261E; }
+.pergunta.invertida .sim-nao .bt-sim:has(input:checked) { border-color: var(--nao-conforme); background: #FDECEC; color: var(--nao-conforme); }
+.pergunta.invertida .sim-nao .bt-nao:has(input:checked) { border-color: var(--conforme); background: #EAF4EB; color: var(--conforme); }
+
+/* =====================================================================
+   v4.7.0 — Imagem da inspeção para o WhatsApp (mesmo padrão do app RF)
+   ===================================================================== */
+.btn-whats { background: #1FAF54; color: #fff; border-color: #1FAF54; display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.btn-whats:active { background: #178C43; }
+.btn-whats svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#btn-img-detalhe { margin: 4px 0 14px; min-height: 52px; font-size: 16px; font-weight: 700; }
+.caixa-imagem { max-width: 560px; width: calc(100% - 24px); max-height: calc(100dvh - 32px); overflow: auto; }
+.caixa-imagem h3 { margin: 0 0 4px; }
+.img-previa { margin: 10px 0 12px; max-height: 52vh; overflow: auto; border: 1px solid var(--borda); border-radius: 10px; background: #F4F7F9; }
+.img-previa img { display: block; width: 100%; height: auto; }
+.dica-hd { margin: 12px 0 4px; padding: 10px 12px; border-radius: 10px; background: #E9F6F4; border: 1px solid #BFE3DC; color: #14324A; font-size: .86rem; line-height: 1.4; }
